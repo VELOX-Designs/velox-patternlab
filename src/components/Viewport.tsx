@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SquareDashed, MousePointerClick, Hand, Pipette, Brush, Eraser, Crop, Grid3x3, LayoutGrid, Maximize, ZoomIn, ZoomOut, Columns2, SplitSquareHorizontal, Image as ImageIcon, Sparkles, Eye } from 'lucide-react';
+import { Move, SquareDashed, MousePointerClick, Hand, Pipette, Brush, Eraser, Crop, Grid3x3, LayoutGrid, Maximize, ZoomIn, ZoomOut, Columns2, SplitSquareHorizontal, Image as ImageIcon, Sparkles, Eye } from 'lucide-react';
 import { useStore, ViewMode, Tool } from '../store';
 import { useEditedProxy, usePatternPreview, getLabels } from '../lib/pipeline';
 import { imgToCanvas } from '../lib/imgio';
@@ -69,7 +69,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
   const [zoomPct, setZoomPct] = useState(100);
   const space = useRef(false);
   const cursor = useRef<{ x: number; y: number } | null>(null);
-  const drag = useRef<null | { kind: 'pan' | 'paint' | 'crop' | 'split' | 'rect'; sx: number; sy: number; ox: number; oy: number; mask?: Uint8Array; erase?: boolean; ix?: number; iy?: number }>(null);
+  const drag = useRef<null | { kind: 'pan' | 'paint' | 'crop' | 'split' | 'rect' | 'place'; sx: number; sy: number; ox: number; oy: number; mask?: Uint8Array; erase?: boolean; ix?: number; iy?: number }>(null);
 
   const base = mode === 'pattern' ? patC : origC;
   const bw = base?.width ?? 0, bh = base?.height ?? 0;
@@ -232,6 +232,11 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
       st.notify('Farbgruppe per Pipette erstellt');
       return;
     }
+    if (tool === 'place') {
+      drag.current = { kind: 'place', sx: p.sx, sy: p.sy, ox: 0, oy: 0 };
+      st.update({ apply: { ...st.doc.apply, enabled: true, offsetX: clampX(p.x) / bw, offsetY: clampY(p.y) / bh } });
+      return;
+    }
     if (tool === 'island') { toggleIsland(p.x, p.y, e.altKey || e.button === 2); return; }
     if (tool === 'brush' || tool === 'erase') {
       const m = st.mask ? new Uint8Array(st.mask) : new Uint8Array(st.proxy.w * st.proxy.h);
@@ -266,6 +271,9 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
       for (let s = step; s <= dist; s += step) paint(d.ix! + ((p.x - d.ix!) * s) / dist, d.iy! + ((p.y - d.iy!) * s) / dist, d.erase!, d.mask!);
       paint(p.x, p.y, d.erase!, d.mask!);
       d.ix = p.x; d.iy = p.y; draw();
+    } else if (d.kind === 'place') {
+      const st = useStore.getState();
+      st.update({ apply: { ...st.doc.apply, offsetX: clampX(p.x) / bw, offsetY: clampY(p.y) / bh } });
     } else if (d.kind === 'crop' || d.kind === 'rect') {
       const x2 = clampX(p.x), y2 = clampY(p.y);
       useStore.getState().set({ cropRect: { x: Math.min(d.ox, x2), y: Math.min(d.oy, y2), w: Math.abs(x2 - d.ox), h: Math.abs(y2 - d.oy) } });
@@ -287,7 +295,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
   };
 
   const setTool = (t: Tool) => useStore.getState().set({ tool: t, cropRect: t === 'crop' ? useStore.getState().cropRect : null });
-  const cursorCss = (tool === 'pipette' || tool === 'island' || tool === 'rect') && source === 'texture' ? 'crosshair' : tool === 'brush' || tool === 'erase' ? 'none' : tool === 'crop' ? 'crosshair' : 'grab';
+  const cursorCss = (tool === 'pipette' || tool === 'island' || tool === 'rect' || tool === 'place') && source === 'texture' ? 'crosshair' : tool === 'brush' || tool === 'erase' ? 'none' : tool === 'crop' ? 'crosshair' : 'grab';
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
@@ -299,6 +307,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
           <IconBtn title="Verschieben (H / Leertaste)" active={tool === 'pan'} onClick={() => setTool('pan')}><Hand size={16} /></IconBtn>
           <IconBtn title="Pipette – ähnliche Farben auswählen (I)" active={tool === 'pipette'} onClick={() => setTool('pipette')}><Pipette size={16} /></IconBtn>
           <IconBtn title="Teil wählen – Klick wählt ein ganzes UV-Teil, Alt+Klick entfernt (W)" active={tool === 'island'} onClick={() => setTool('island')}><MousePointerClick size={16} /></IconBtn>
+          <IconBtn title="Muster/Bild platzieren – klicken oder ziehen (P)" active={tool === 'place'} onClick={() => setTool('place')}><Move size={16} /></IconBtn>
           <IconBtn title="Rechteck zur Auswahl hinzufügen, Alt = entfernen (R)" active={tool === 'rect'} onClick={() => setTool('rect')}><SquareDashed size={16} /></IconBtn>
           <IconBtn title="Bereich malen – Änderungen lokal begrenzen (B)" active={tool === 'brush'} onClick={() => setTool('brush')}><Brush size={16} /></IconBtn>
           <IconBtn title="Bereich radieren (E)" active={tool === 'erase'} onClick={() => setTool('erase')}><Eraser size={16} /></IconBtn>

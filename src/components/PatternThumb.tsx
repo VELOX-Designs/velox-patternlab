@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PatternParams } from '../engine/types';
-import { generate } from '../engine/patterns';
+import { generate, imageRegistryVersion } from '../engine/patterns';
 import { imgToCanvas } from '../lib/imgio';
 
 // queue thumbnails so a big template grid doesn't block the UI in one go
@@ -21,8 +21,10 @@ function pump() {
 
 export function PatternThumb({ params, size = 160, className, fluid }: { params: PatternParams; size?: number; className?: string; fluid?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [ver, setVer] = useState(0);
+  useEffect(() => { const h = () => setVer((v) => v + 1); window.addEventListener('vpl-tplimg', h); return () => window.removeEventListener('vpl-tplimg', h); }, []);
   useEffect(() => {
-    const key = JSON.stringify(params) + size;
+    const key = JSON.stringify(params) + size + (params.style === 'image' ? '#' + imageRegistryVersion.v : '');
     let cancelled = false;
     const paint = (src: HTMLCanvasElement) => {
       const c = ref.current; if (!c || cancelled) return;
@@ -40,6 +42,6 @@ export function PatternThumb({ params, size = 160, className, fluid }: { params:
     };
     const t = setTimeout(() => { queue.push(job); pump(); }, 60);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [params, size]);
+  }, [params, size, ver]);
   return <canvas ref={ref} width={size} height={size} className={className} style={fluid ? { background: '#15171a', width: '100%', aspectRatio: '1' } : { width: size, height: size, background: '#15171a' }} />;
 }

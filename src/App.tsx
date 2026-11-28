@@ -14,6 +14,8 @@ import Projects, { exportProjectFile } from './pages/Projects';
 import { importTexture, openProjectFile } from './lib/actions';
 import { saveProject, startAutosave, restoreAutosave } from './lib/persist';
 import type { UpdateState } from './lib/bridge';
+import TabBar from './components/TabBar';
+import { newTab } from './lib/tabs';
 
 const NAV: { id: Page; label: string; icon: React.ReactNode }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
@@ -73,7 +75,7 @@ function Topbar() {
         </div>
       </div>
       <div className="flex items-center gap-0.5 no-drag">
-        <IconBtn title="Neues Projekt" onClick={() => { st.newProject(); st.setPage('dashboard'); }}><FilePlus2 size={16} /></IconBtn>
+        <IconBtn title="Neuer Tab" onClick={async () => { await newTab(); st.setPage('dashboard'); }}><FilePlus2 size={16} /></IconBtn>
         <IconBtn title="Bild importieren (Strg+I)" onClick={() => importTexture()}><ImageUp size={16} /></IconBtn>
         <IconBtn title="Projektdatei öffnen (Strg+O)" onClick={() => openProjectFile()}><FileUp size={16} /></IconBtn>
         <IconBtn title="Projekt speichern (Strg+S)" onClick={() => saveProject()}><Save size={16} /></IconBtn>
@@ -157,6 +159,13 @@ function RightPanel() {
   );
 }
 
+function MainTabs() {
+  const page = useStore((s) => s.page);
+  const tabs = useStore((s) => s.tabs);
+  if (!(page === 'texture' || page === 'export' || (tabs.length > 1 && page === 'generator'))) return null;
+  return <TabBar />;
+}
+
 function Center() {
   const page = useStore((s) => s.page);
   const original = useStore((s) => s.original);
@@ -199,7 +208,7 @@ export default function App() {
         return;
       }
       if (inInput) return;
-      const tools: Record<string, typeof st.tool> = { h: 'pan', v: 'pan', i: 'pipette', b: 'brush', e: 'erase', c: 'crop', w: 'island', r: 'rect' };
+      const tools: Record<string, typeof st.tool> = { h: 'pan', v: 'pan', i: 'pipette', b: 'brush', e: 'erase', c: 'crop', w: 'island', r: 'rect', p: 'place' };
       if (tools[k] && st.page === 'texture') st.set({ tool: tools[k], cropRect: null });
       else if (k === 't') st.setView({ tile: !st.view.tile });
       else if (k === 'g') st.setView({ grid: !st.view.grid });
@@ -220,7 +229,10 @@ export default function App() {
       <Topbar />
       <div className="flex flex-1 min-h-0">
         <Sidebar />
-        <main className="flex-1 min-w-0 relative bg-ink-950"><Center /></main>
+        <main className="flex-1 min-w-0 flex flex-col bg-ink-950">
+          <MainTabs />
+          <div className="flex-1 min-h-0 relative"><Center /></div>
+        </main>
         <RightPanel />
       </div>
       <Statusbar />

@@ -24,7 +24,7 @@ export interface ColorGroup {
 
 export type PatternStyle =
   | 'camo' | 'woodland' | 'flecktarn' | 'digital' | 'pixel' | 'organic'
-  | 'abstract' | 'geometric' | 'noise' | 'tiger' | 'brush' | 'spots' | 'custom';
+  | 'abstract' | 'geometric' | 'noise' | 'tiger' | 'brush' | 'spots' | 'image' | 'custom';
 
 export interface PatternParams {
   style: PatternStyle;
@@ -42,6 +42,8 @@ export interface PatternParams {
   colors: string[];
   grain: number;         // 0..1 fabric grain
   pixelSize: number;     // digital cell size px
+  imageId?: string;      // style 'image': uploaded template image
+  imageColors?: string[]; // style 'image': colors found in the image (recolor source)
 }
 
 export interface Template {
@@ -60,7 +62,8 @@ export interface ApplySettings {
   enabled: boolean;
   intensity: number;   // 0..1
   scale: number;       // pattern tile scale on texture
-  offsetX: number; offsetY: number;
+  offsetX: number; offsetY: number; // pattern centre, fraction of texture size
+  tile: boolean;       // repeat pattern (false = place once, like a decal)
   rotation: number;    // degrees
   shading: number;     // how much texture light/dark detail is kept 0..1.5
   groups: string[];    // empty = all groups

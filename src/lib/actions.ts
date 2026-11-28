@@ -7,12 +7,13 @@ import type { PatternParams } from '../engine/types';
 import { luma } from '../engine/color';
 import { projectFromFile } from './persist';
 import { getLabels } from './pipeline';
+import { pickImageFiles, templateFromImageFile } from './tplimages';
 import type { Template } from '../engine/types';
 import { uid } from '../engine/color';
 
 const IMG_EXT = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'dds'];
 
-export async function importTexture(file?: File | null) {
+export async function importTexture(file?: File | null, replace = false) {
   const st = useStore.getState();
   const f = file ?? (await openFile(IMG_EXT, 'Bilder'));
   if (!f) return;
@@ -22,8 +23,10 @@ export async function importTexture(file?: File | null) {
   try {
     const { img, format } = await loadAnyImage(f);
     if (img.w * img.h > 8192 * 8192) throw new Error('Bild ist zu groß (max. 8192×8192)');
-    st.loadImage(img, st.original ? st.doc.name : f.name.replace(/\.[^.]+$/, ''));
-    useStore.setState({ page: 'texture', projectId: st.original ? st.projectId : null, source: { name: f.name, format } });
+    if (!replace && useStore.getState().original) { const { newTab } = await import('./tabs'); await newTab(); useStore.setState({ busy: 'Bild wird analysiert …' }); }
+    const cur = useStore.getState();
+    cur.loadImage(img, replace && cur.original ? cur.doc.name : f.name.replace(/\.[^.]+$/, ''));
+    useStore.setState({ page: 'texture', projectId: replace ? cur.projectId : null, source: { name: f.name, format } });
     st.notify(`${f.name} (${format}) geladen – ${useStore.getState().doc.groups.length} Farbgruppen erkannt`);
   } catch (e) { st.notify('Fehler: ' + (e as Error).message); }
   finally { useStore.setState({ busy: null }); }
@@ -213,4 +216,44 @@ export function maskRect(r: { x: number; y: number; w: number; h: number }, remo
   st.commit();
   st.set({ mask: m, cropRect: null, dirty: st.dirty + 1 });
   if (!st.doc.mask.enabled) st.update({ mask: { ...st.doc.mask, enabled: true } }, false);
+}
+
+/** upload one or more images as own templates; the first becomes the current pattern */
+export async function uploadPatternImages(multiple = true, files?: File[]) {
+  const st = useStore.getState();
+  const list = files ?? (await pickImageFiles(multiple));
+  if (!list.length) return [];
+  st.set({ busy: 'Bilder werden als Vorlage gespeichert …' });
+  const made: Template[] = [];
+  try {
+    for (const f of list) made.push(await templateFromImageFile(f));
+    const s2 = useStore.getState();
+    s2.saveUserTemplates([...s2.userTemplates, ...made]);
+    s2.setPattern({ ...made[0].params });
+    s2.set({ selectedTemplate: made[0].id });
+    s2.notify(made.length > 1 ? `${made.length} eigene Vorlagen gespeichert` : `Vorlage „${made[0].name}“ gespeichert`);
+  } catch (e) { st.notify('Fehler: ' + (e as Error).message); }
+  finally { useStore.setState({ busy: null }); }
+  return made;
+}
+
+/** image straight onto the texture */
+export async function imageOntoTexture() {
+  const made = await uploadPatternImages(false);
+  if (!made.length) return;
+  const st = useStore.getState();
+  const hasAlpha = !made[0].params.tileable;
+  st.update({ apply: { ...st.doc.apply, enabled: true, tile: !hasAlpha, offsetX: 0.5, offsetY: 0.5 } });
+  st.setPage('texture');
+  st.notify(hasAlpha ? 'Bild als Aufkleber platziert – mit „Platzieren“ verschieben' : 'Bild als Muster auf die Textur gelegt');
+}
+
+/** pattern is painted on with the brush: empty mask + brush tool */
+export function paintPatternMode() {
+  const st = useStore.getState();
+  if (!st.proxy) return;
+  st.commit();
+  st.set({ mask: new Uint8Array(st.proxy.w * st.proxy.h), tool: 'brush', dirty: st.dirty + 1 });
+  st.update({ apply: { ...st.doc.apply, enabled: true }, mask: { enabled: true, invert: false } }, false);
+  st.notify('Mit dem Pinsel über die Textur malen – das Muster erscheint dort');
 }

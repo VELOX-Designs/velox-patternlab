@@ -7,18 +7,21 @@ import { uid } from './engine/color';
 
 export type Page = 'dashboard' | 'texture' | 'generator' | 'templates' | 'palettes' | 'projects' | 'export';
 export type ViewMode = 'edited' | 'original' | 'split' | 'beforeafter' | 'pattern';
-export type Tool = 'pan' | 'pipette' | 'brush' | 'erase' | 'crop' | 'island' | 'rect';
+export type Tool = 'pan' | 'pipette' | 'brush' | 'erase' | 'crop' | 'island' | 'rect' | 'place';
 
 export const PROXY_MAX = 1600;
 
 interface Snapshot { doc: DocState; original: Img | null; mask: Uint8Array | null }
+
+export interface Version { id: string; name: string; time: number; thumb: string; doc: DocState; original: Img; mask: Uint8Array | null; auto?: boolean }
+export interface Tab { id: string; name: string }
 
 export function defaultDoc(): DocState {
   return {
     name: 'Unbenanntes Projekt',
     groups: [], groupCount: 8, detail: true, softEdges: 6, shade: 0.6,
     pattern: defaultParams(),
-    apply: { enabled: false, intensity: 1, scale: 1, offsetX: 0, offsetY: 0, rotation: 0, shading: 1, groups: [] },
+    apply: { enabled: false, intensity: 1, scale: 1, offsetX: 0.5, offsetY: 0.5, rotation: 0, shading: 1, groups: [], tile: true },
     mask: { enabled: false, invert: false },
     opacity: 1, showOriginal: false, rotation: 0,
   };
@@ -48,6 +51,8 @@ export interface S {
   source: { name: string; format: string } | null;
   solo: string | null;
   islandR: number;
+  tabs: Tab[]; activeTab: string;
+  versions: Version[];
   selectedPalette: string | null;
 
   setPage: (p: Page) => void;
@@ -88,7 +93,8 @@ export const useStore = create<S>((set, get) => ({
   tool: 'pan', tolerance: 15, brushSize: 40,
   selected: [],
   userTemplates: LS('templates', []), userPalettes: LS('palettes', []), accent: LS('accent', '#3ddc84'),
-  projectId: null, busy: null, toast: null, cropRect: null, dirty: 0, selectedTemplate: null, selectedPalette: null, source: null, solo: null, islandR: 3,
+  projectId: null, busy: null, toast: null, cropRect: null, dirty: 0, selectedTemplate: null, selectedPalette: null, source: null, solo: null, islandR: 3, versions: [],
+  ...(() => { const id = uid(); return { tabs: [{ id, name: 'Unbenanntes Projekt' }], activeTab: id }; })(),
 
   setPage: (page) => set({ page }),
   commit: () => {
@@ -113,7 +119,8 @@ export const useStore = create<S>((set, get) => ({
     const base = keepDoc ?? { ...get().doc, name: name ?? get().doc.name };
     if (keepDoc) ensureFeatures(li, keepDoc.shade ?? 0);
     const doc = { ...base, groups: keepDoc ? finalize(li, keepDoc.groups) : detectGroups(li, base.groupCount, 7, base.detail, base.shade ?? 0.6) };
-    set({ original: img, pristine: img, proxy, li, doc, mask: null, past: [], future: [], selected: [], view: { ...get().view, mode: 'edited', fit: get().view.fit + 1 }, dirty: get().dirty + 1 });
+    const versions = keepDoc ? get().versions : [{ id: uid(), name: 'Original', time: Date.now(), thumb: '', doc, original: img, mask: null, auto: true }];
+    set({ original: img, pristine: img, proxy, li, doc, mask: null, past: [], future: [], selected: [], versions, view: { ...get().view, mode: 'edited', fit: get().view.fit + 1 }, dirty: get().dirty + 1 });
   },
   setOriginal: (img, resetMask = true) => {
     get().commit();
@@ -155,7 +162,7 @@ export const useStore = create<S>((set, get) => ({
   saveUserTemplates: (t) => { LSset('templates', t); set({ userTemplates: t }); },
   saveUserPalettes: (p) => { LSset('palettes', p); set({ userPalettes: p }); },
   setAccent: (c) => { LSset('accent', c); set({ accent: c }); },
-  newProject: () => set({ doc: defaultDoc(), original: null, pristine: null, proxy: null, li: null, mask: null, past: [], future: [], projectId: null, selected: [], dirty: get().dirty + 1 }),
+  newProject: () => set({ doc: defaultDoc(), original: null, pristine: null, proxy: null, li: null, mask: null, past: [], future: [], projectId: null, selected: [], versions: [], source: null, solo: null, cropRect: null, dirty: get().dirty + 1 }),
 }));
 
 export const newId = uid;

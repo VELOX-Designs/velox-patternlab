@@ -1,7 +1,7 @@
 {
   "name": "velox-patternlab",
   "productName": "VELOX PatternLab",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "VELOX PatternLab - Texture & Color Studio: camouflage and fabric pattern generator, smart color-group recoloring for textures/UV maps",
   "main": "electron/main.cjs",
   "scripts": {

@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Focus, RotateCcw, RotateCw, FlipHorizontal, FlipVertical, Undo2, Merge, Split, Trash2, Pencil, Eye, EyeOff, ChevronRight, Wand2, ScanSearch, Layers, Palette as PalIcon, Brush, ImageUp, Check, X } from 'lucide-react';
+import { Move, Focus, RotateCcw, RotateCw, FlipHorizontal, FlipVertical, Undo2, Merge, Split, Trash2, Pencil, Eye, EyeOff, ChevronRight, Wand2, ScanSearch, Layers, Palette as PalIcon, Brush, ImageUp, Check, X } from 'lucide-react';
 import { useStore } from '../store';
 import { Btn, IconBtn, Section, Slider, Toggle, ColorEditor, Swatch, Segmented, Select, cx, TextInput } from '../components/ui';
 import { mergeGroups, splitGroup, finalize } from '../engine/segment';
 import { groupTarget } from '../engine/recolor';
 import { labToHex } from '../engine/color';
 import { PALETTES } from '../engine/library';
-import { applyPaletteToGroups, maskFromSelected, applyCrop, rotateTexture, flipTexture, restorePristine, importTexture } from '../lib/actions';
+import { applyPaletteToGroups, maskFromSelected, applyCrop, rotateTexture, flipTexture, restorePristine, importTexture, imageOntoTexture, paintPatternMode } from '../lib/actions';
 import type { ColorGroup } from '../engine/types';
 import { PatternThumb } from '../components/PatternThumb';
+import VersionsSection from './VersionsSection';
 
 let shadeT: number | undefined;
 
@@ -114,6 +115,8 @@ export default function ColorPanel() {
         </div>
       </Section>
 
+      <VersionsSection />
+
       <Section title="Pipette & Toleranz" icon={<Wand2 size={13} />} defaultOpen={false}>
         <p className="text-[12px] text-ink-400">Pipette wählen (I) und ins Bild klicken: alle ähnlichen Farben werden zu einer eigenen Gruppe.</p>
         <Segmented value={tolPreset} onChange={(v) => v !== 'custom' && st.set({ tolerance: { low: 6, mid: 15, high: 28 }[v] })}
@@ -135,6 +138,10 @@ export default function ColorPanel() {
 
       <Section title="Pattern auf Textur" icon={<Layers size={13} />} defaultOpen={false}>
         <Toggle label="Pattern übertragen" value={doc.apply.enabled} onChange={(v) => st.update({ apply: { ...doc.apply, enabled: v } })} />
+        <div className="grid grid-cols-2 gap-1.5">
+          <Btn onClick={imageOntoTexture} title="Eigenes Bild laden und direkt auf die Textur legen"><ImageUp size={13} />Bild auf Textur</Btn>
+          <Btn onClick={paintPatternMode} title="Muster nur dort, wo du malst"><Brush size={13} />Aufmalen</Btn>
+        </div>
         <div className="flex gap-3 items-center">
           <PatternThumb params={doc.pattern} size={64} className="rounded-md border border-ink-700" />
           <div className="flex-1 space-y-1.5">
@@ -145,8 +152,11 @@ export default function ColorPanel() {
         <Slider label="Intensität" value={doc.apply.intensity} min={0} max={1} step={0.01} onChange={(v) => st.update({ apply: { ...doc.apply, intensity: v } })} fmt={(v) => Math.round(v * 100) + '%'} />
         <Slider label="Pattern-Größe" value={doc.apply.scale} min={0.05} max={4} step={0.01} onChange={(v) => st.update({ apply: { ...doc.apply, scale: v } })} fmt={(v) => v.toFixed(2) + '×'} />
         <Slider label="Drehung" value={doc.apply.rotation} min={-180} max={180} def={0} onChange={(v) => st.update({ apply: { ...doc.apply, rotation: v } })} fmt={(v) => v + '°'} />
-        <Slider label="Versatz X" value={doc.apply.offsetX} min={0} max={1} step={0.01} def={0} onChange={(v) => st.update({ apply: { ...doc.apply, offsetX: v } })} />
-        <Slider label="Versatz Y" value={doc.apply.offsetY} min={0} max={1} step={0.01} def={0} onChange={(v) => st.update({ apply: { ...doc.apply, offsetY: v } })} />
+        <Segmented value={doc.apply.tile === false ? 'once' : 'tile'} onChange={(v) => st.update({ apply: { ...doc.apply, tile: v === 'tile' } })}
+          options={[{ id: 'tile', label: 'Kacheln' }, { id: 'once', label: 'Einmal (Aufkleber)' }]} />
+        <Slider label="Position X" value={doc.apply.offsetX ?? 0.5} min={0} max={1} step={0.005} def={0.5} onChange={(v) => st.update({ apply: { ...doc.apply, offsetX: v } })} fmt={(v) => Math.round(v * 100) + '%'} />
+        <Slider label="Position Y" value={doc.apply.offsetY ?? 0.5} min={0} max={1} step={0.005} def={0.5} onChange={(v) => st.update({ apply: { ...doc.apply, offsetY: v } })} fmt={(v) => Math.round(v * 100) + '%'} />
+        <Btn active={st.tool === 'place'} onClick={() => st.set({ tool: 'place' })}><Move size={13} />Platzieren (P) – ins Bild klicken/ziehen</Btn>
         <Slider label="Struktur/Schattierung erhalten" value={doc.apply.shading} min={0} max={1.5} step={0.01} def={1} onChange={(v) => st.update({ apply: { ...doc.apply, shading: v } })} fmt={(v) => Math.round(v * 100) + '%'} />
         <Segmented value={doc.apply.groups.length ? 'sel' : 'all'} onChange={(v) => st.update({ apply: { ...doc.apply, groups: v === 'all' ? [] : st.selected } })}
           options={[{ id: 'all', label: 'Alle Gruppen' }, { id: 'sel', label: 'Ausgewählte Gruppen' }]} />
@@ -174,7 +184,7 @@ export default function ColorPanel() {
 
       <Section title="Bild" icon={<ImageUp size={13} />} defaultOpen={false}>
         <div className="flex gap-1.5 flex-wrap">
-          <Btn onClick={() => importTexture()}><ImageUp size={13} />Ersetzen</Btn>
+          <Btn onClick={() => importTexture(null, true)}><ImageUp size={13} />Ersetzen</Btn>
           <IconBtn title="90° links" onClick={() => rotateTexture(-1)}><RotateCcw size={15} /></IconBtn>
           <IconBtn title="90° rechts" onClick={() => rotateTexture(1)}><RotateCw size={15} /></IconBtn>
           <IconBtn title="Horizontal spiegeln" onClick={() => flipTexture(true)}><FlipHorizontal size={15} /></IconBtn>

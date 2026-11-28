@@ -7,6 +7,7 @@ import { imgToBlob, Fmt, tileImg, resizeImg } from '../lib/imgio';
 import { saveBlob } from '../lib/bridge';
 import { writeDds, DdsFormat } from '../lib/dds';
 import type { Img } from '../engine/segment';
+import { addVersion } from '../lib/tabs';
 
 type Target = 'texture' | 'pattern';
 type Scale = '1' | '2' | '4' | 'custom';
@@ -73,6 +74,7 @@ export default function ExportPanel() {
       } else blob = await imgToBlob(img, fmt, quality, alpha ? undefined : bg);
       const ext = fmt === 'jpeg' ? 'jpg' : fmt;
       const path = await saveBlob(blob, `${fileBase}.${ext}`, ext, fmt === 'dds' ? 'DDS Textur' : ext.toUpperCase());
+      if (path && target === 'texture') addVersion('Export ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
       if (path) st.notify(`Exportiert: ${img.w}×${img.h} ${fmt === 'dds' ? 'DDS ' + ddsFmt : ext.toUpperCase()}`);
     } catch (e) { st.notify('Export fehlgeschlagen: ' + (e as Error).message); }
     finally { setBusy(false); st.set({ busy: null }); }

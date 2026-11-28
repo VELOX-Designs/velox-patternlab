@@ -21,6 +21,7 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
 }
 export const kvGet = <T>(k: string) => tx<T>('kv', 'readonly', (s) => s.get(k));
 export const kvSet = (k: string, v: unknown) => tx('kv', 'readwrite', (s) => s.put(v, k));
+export const kvDel = (k: string) => tx('kv', 'readwrite', (s) => s.delete(k));
 export const projGet = <T>(id: string) => tx<T>('projects', 'readonly', (s) => s.get(id));
 export const projSet = (id: string, v: unknown) => tx('projects', 'readwrite', (s) => s.put(v, id));
 export const projDel = (id: string) => tx('projects', 'readwrite', (s) => s.delete(id));

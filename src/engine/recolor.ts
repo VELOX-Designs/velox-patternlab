@@ -39,7 +39,7 @@ function transfers(groups: ColorGroup[], apply?: ApplySettings | null): Transfer
   });
 }
 
-export interface PatternSource { w: number; h: number; lab: Float32Array }
+export interface PatternSource { w: number; h: number; lab: Float32Array; alpha?: Uint8Array }
 
 export interface RenderOpts {
   li: LabImage;
@@ -70,7 +70,8 @@ export function render(o: RenderOpts): Uint8ClampedArray {
   const rot = pat ? (ap.rotation * Math.PI) / 180 : 0;
   const rc = Math.cos(rot), rs = Math.sin(rot);
   const ps = pat ? 1 / Math.max(0.01, ap.scale * f) : 1;
-  const ox = pat ? ap.offsetX * (pat.w) : 0, oy = pat ? ap.offsetY * (pat.h) : 0;
+  const cxp = pat ? (ap.offsetX ?? 0.5) * W : 0, cyp = pat ? (ap.offsetY ?? 0.5) * H : 0;
+  const tile = ap?.tile !== false;
   const rgb = [0, 0, 0];
   const anyChange = tr.some((t) => !t.id || t.pat);
 
@@ -95,12 +96,16 @@ export function render(o: RenderOpts): Uint8ClampedArray {
       const PL = lab[o3], Pa = lab[o3 + 1], Pb = lab[o3 + 2];
       let L = 0, a = 0, b = 0;
       // pattern sample (shared by both groups)
-      let CL = 0, Ca = 0, Cb = 0;
+      let CL = 0, Ca = 0, Cb = 0, CA = 0;
       if (pat && (t1.pat || t2.pat)) {
-        const u = (x * rc - y * rs) * ps + ox, v = (x * rs + y * rc) * ps + oy;
-        const px = ((Math.floor(u) % pat.w) + pat.w) % pat.w, py = ((Math.floor(v) % pat.h) + pat.h) % pat.h;
-        const q = (py * pat.w + px) * 3;
-        CL = pat.lab[q]; Ca = pat.lab[q + 1]; Cb = pat.lab[q + 2];
+        const dx = x - cxp, dy = y - cyp;
+        const u = Math.floor((dx * rc + dy * rs) * ps + pat.w / 2), v = Math.floor((-dx * rs + dy * rc) * ps + pat.h / 2);
+        if (tile || (u >= 0 && v >= 0 && u < pat.w && v < pat.h)) {
+          const px = ((u % pat.w) + pat.w) % pat.w, py = ((v % pat.h) + pat.h) % pat.h;
+          const q = py * pat.w + px;
+          CL = pat.lab[q * 3]; Ca = pat.lab[q * 3 + 1]; Cb = pat.lab[q * 3 + 2];
+          CA = pat.alpha ? pat.alpha[q] / 255 : 1;
+        }
       }
       for (let k = 0; k < 2; k++) {
         const t = k === 0 ? t1 : t2;
@@ -114,8 +119,8 @@ export function render(o: RenderOpts): Uint8ClampedArray {
           ra = t.T[1] + (da * t.cos - db * t.sin) * t.kC;
           rb = t.T[2] + (da * t.sin + db * t.cos) * t.kC;
         }
-        if (t.pat && pat) {
-          const it = ap.intensity;
+        if (t.pat && pat && CA > 0) {
+          const it = ap.intensity * CA;
           const dL = PL - t.M[0], da = Pa - t.M[1], db = Pb - t.M[2];
           const pL = CL + dL * ap.shading, pa = Ca + da * 0.25, pb = Cb + db * 0.25;
           rL += (pL - rL) * it; ra += (pa - ra) * it; rb += (pb - rb) * it;

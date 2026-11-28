@@ -1,7 +1,78 @@
 // Procedural, seamlessly tileable pattern generators (all seeded / reproducible).
-import { hexToRgb, rng, luma, clamp } from './color';
+import { hexToRgb, rng, luma, clamp, rgbToLab, labToRgb, hexToLab } from './color';
 import type { PatternParams, PatternStyle } from './types';
 import type { Img } from './segment';
+
+// ---------------------------------------------------------------- uploaded template images
+/** id -> square image; filled by lib/tplimages. version bumps when images arrive (cache keys). */
+export const imageRegistry = new Map<string, Img>();
+export const imageRegistryVersion = { v: 0 };
+
+function resample(src: Img, S: number): Img {
+  const c = new OffscreenCanvas(src.w, src.h);
+  c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(src.data), src.w, src.h), 0, 0);
+  const o = new OffscreenCanvas(S, S);
+  const g = o.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 0, 0, S, S);
+  return { w: S, h: S, data: g.getImageData(0, 0, S, S).data };
+}
+
+/** blend the image with a half-offset copy so opposite edges match (classic offset-and-blend) */
+function makeSeamless(img: Img): Img {
+  const { w, h, data } = img;
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ex = Math.min(x, w - 1 - x) / (w / 2), ey = Math.min(y, h - 1 - y) / (h / 2);
+    let k = Math.min(ex, ey) * 2.2; k = k > 1 ? 1 : k * k * (3 - 2 * k); // weight of the original
+    const o = (y * w + x) * 4, s = (((y + (h >> 1)) % h) * w + ((x + (w >> 1)) % w)) * 4;
+    for (let c = 0; c < 4; c++) out[o + c] = data[o + c] * k + data[s + c] * (1 - k);
+  }
+  return { w, h, data: out };
+}
+
+function imagePattern(P: PatternParams, S: number): Img {
+  const src = P.imageId ? imageRegistry.get(P.imageId) : undefined;
+  if (!src) {
+    const d = new Uint8ClampedArray(S * S * 4);
+    for (let i = 0; i < S * S; i++) { const x = i % S, y = (i / S) | 0; const v = ((x >> 4) + (y >> 4)) % 2 ? 60 : 40; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    return { w: S, h: S, data: d };
+  }
+  let img = resample(src, S);
+  if (P.tileable) img = makeSeamless(img);
+  // recolor: each pixel moves with its nearest source colors (soft) and keeps its own detail
+  const from = (P.imageColors ?? []).map(hexToLab);
+  const to = from.map((f, i) => (P.colors[i] ? hexToLab(P.colors[i]) : f));
+  const changed = from.some((f, i) => f[0] !== to[i][0] || f[1] !== to[i][1] || f[2] !== to[i][2]);
+  if (changed || P.contrast) {
+    const d = img.data;
+    const lab: [number, number, number] = [0, 0, 0];
+    const rgb = [0, 0, 0];
+    const k = 1 + P.contrast;
+    for (let i = 0; i < S * S; i++) {
+      const o = i * 4;
+      rgbToLab(d[o], d[o + 1], d[o + 2], lab);
+      let L = lab[0], a = lab[1], b = lab[2];
+      if (changed) {
+        let b1 = -1, b2 = -1, d1 = Infinity, d2 = Infinity;
+        for (let c = 0; c < from.length; c++) {
+          const dd = (L - from[c][0]) ** 2 + (a - from[c][1]) ** 2 + (b - from[c][2]) ** 2;
+          if (dd < d1) { d2 = d1; b2 = b1; d1 = dd; b1 = c; } else if (dd < d2) { d2 = dd; b2 = c; }
+        }
+        let w1 = 1;
+        if (b2 >= 0) { const s1 = Math.sqrt(d1), s2 = Math.sqrt(d2); w1 = Math.min(1, 0.5 + (s2 - s1) / 12); }
+        const sh = (c: number, w: number) => { L += (to[c][0] - from[c][0]) * w; a += (to[c][1] - from[c][1]) * w; b += (to[c][2] - from[c][2]) * w; };
+        const l0 = L, a0 = a, b0 = b;
+        sh(b1, w1);
+        if (b2 >= 0 && w1 < 1) { const dL = L - l0, da = a - a0, db = b - b0; L = l0; a = a0; b = b0; sh(b2, 1 - w1); L += dL; a += da; b += db; }
+      }
+      if (P.contrast) L = 50 + (L - 50) * k;
+      labToRgb(Math.max(0, Math.min(100, L)), a, b, rgb);
+      d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
+    }
+  }
+  return img;
+}
 
 // ---------------------------------------------------------------- periodic noise
 function hash(x: number, y: number, s: number): number {
@@ -380,6 +451,10 @@ function grain(cv: Canvas, P: PatternParams) {
   }
 }
 
+function symmetry2(img: Img, s: PatternParams['symmetry']) {
+  const c = new Canvas(img.w, img.h); c.data = img.data; symmetry(c, s);
+}
+
 function symmetry(cv: Canvas, s: PatternParams['symmetry']) {
   if (s === 'none') return;
   const W = cv.w, H = cv.h, d = cv.data;
@@ -407,6 +482,7 @@ export const STYLES: { id: PatternStyle; name: string }[] = [
   { id: 'tiger', name: 'Tiger / Streifen' },
   { id: 'brush', name: 'Brushstroke' },
   { id: 'custom', name: 'Benutzerdefiniert' },
+  { id: 'image', name: 'Eigenes Bild' },
 ];
 
 /**
@@ -415,6 +491,7 @@ export const STYLES: { id: PatternStyle; name: string }[] = [
  */
 export function generate(P: PatternParams, res = P.size): Img {
   const S = Math.max(16, Math.round(res));
+  if (P.style === 'image') { const im = imagePattern(P, S); symmetry2(im, P.symmetry); return im; }
   const c = makeCtx(P, S);
   if (!P.tileable) c.per = c.per; // periodic noise is used anyway; non-tileable adds an offset below
   const cv = new Canvas(S, S);
@@ -448,7 +525,7 @@ export function defaultParams(over: Partial<PatternParams> = {}): PatternParams 
 
 export function randomParams(seed = Math.floor(Math.random() * 1e6)): PatternParams {
   const R = rng(seed);
-  const styles = STYLES.map((s) => s.id).filter((s) => s !== 'custom');
+  const styles = STYLES.map((s) => s.id).filter((s) => s !== 'custom' && s !== 'image');
   const n = 3 + Math.floor(R() * 3);
   const hueBase = R() * 360;
   const colors = Array.from({ length: n }, (_, i) => {

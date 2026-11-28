@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Trash2, Wand2, ImageDown, Save, Layers } from 'lucide-react';
+import { Copy, Trash2, Wand2, ImageDown, Save, Layers, ImageUp } from 'lucide-react';
 import { useStore } from '../store';
 import { TEMPLATES, CATEGORIES } from '../engine/library';
 import { PatternThumb } from '../components/PatternThumb';
@@ -7,7 +7,7 @@ import { Btn, cx, TextInput, Section } from '../components/ui';
 import GeneratorPanel from '../panels/GeneratorPanel';
 import type { Template } from '../engine/types';
 import { uid } from '../engine/color';
-import { saveAsTemplate, templateFromReferenceFile } from '../lib/actions';
+import { saveAsTemplate, templateFromReferenceFile, uploadPatternImages } from '../lib/actions';
 
 export function useAllTemplates() {
   const user = useStore((s) => s.userTemplates);
@@ -31,6 +31,7 @@ export function TemplatesGrid() {
           ))}
         </div>
         <TextInput value={q} onChange={setQ} placeholder="Suchen …" className="ml-auto w-48" />
+        <Btn variant="primary" onClick={() => uploadPatternImages(true).then((m) => m.length && setCat('Meine'))}><ImageUp size={14} />Eigene Vorlagen hochladen</Btn>
       </div>
       <div className="flex-1 overflow-y-auto px-6 pb-6">
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>

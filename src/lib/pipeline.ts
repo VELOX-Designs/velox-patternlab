@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { labelPixels, Labels, LabImage, toLabImage, Img, ensureFeatures } from '../engine/segment';
 import { render, PatternSource } from '../engine/recolor';
-import { generate } from '../engine/patterns';
+import { generate, imageRegistryVersion } from '../engine/patterns';
 import type { ColorGroup, DocState, PatternParams } from '../engine/types';
 import { resizeImg } from './imgio';
 
@@ -21,11 +21,13 @@ export function getLabels(li: LabImage, groups: ColorGroup[], soft: number): Lab
 
 const patCache = new Map<string, { img: Img; src: PatternSource }>();
 export function getPattern(P: PatternParams, res: number) {
-  const key = JSON.stringify(P) + '@' + res;
+  const key = JSON.stringify(P) + '@' + res + '#' + (P.style === 'image' ? imageRegistryVersion.v : 0);
   let v = patCache.get(key);
   if (!v) {
     const img = generate(P, res);
-    v = { img, src: { w: img.w, h: img.h, lab: toLabImage(img).lab } };
+    const li = toLabImage(img);
+    const hasAlpha = li.alpha.some((a) => a < 250);
+    v = { img, src: { w: img.w, h: img.h, lab: li.lab, alpha: hasAlpha ? li.alpha : undefined } };
     if (patCache.size > 12) patCache.delete(patCache.keys().next().value!);
     patCache.set(key, v);
   }

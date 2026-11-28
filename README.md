@@ -20,6 +20,10 @@
 - **Gruppen zusammenführen / aufteilen**, Anzahl der Gruppen frei wählbar, **Pipette** mit Toleranz (niedrig / mittel / hoch / Slider).
 - **Pattern Generator** – Camouflage, Woodland, Flecktarn-inspiriert, Punkt-/Fleckentarn, Digital, Pixel, organische Flecken, abstrakt, geometrisch, Tiger/Streifen, Brushstroke, zufällige Texturen. Größe, Detail, Dichte, Formgröße, Zufälligkeit, Kontrast, Kantenweichheit, Symmetrie, Stoff-Körnung, Seed. Alle Muster sind nahtlos kachelbar.
 - **Vorlagen** – über 35 Vorlagen (Woodland, Forest, Desert, Arctic, Urban, Olive, Earth Tones, Digital, Abstract, Custom), duplizieren, eigene speichern, Vorlage aus einem Referenzbild erstellen (Farben, Anteile und Fleckgröße werden aus dem Foto übernommen).
+- **Eigene Vorlagen hochladen** – eigene Bilder (z. B. Fotos echter Tarnmuster) als Vorlage speichern; die App findet die Farben im Bild, du kannst sie ändern (Struktur bleibt), Kanten werden nahtlos verblendet.
+- **Bild direkt auf die Textur** – als Kachelmuster oder einmal als Aufkleber, mit „Platzieren“ (P) verschieben, oder mit dem Pinsel gezielt aufmalen.
+- **Mehrere Texturen gleichzeitig** – jede Textur in einem eigenen Tab, alle werden automatisch gespeichert.
+- **Versionen** – Stände speichern und jederzeit zur alten Version oder zum Original zurück.
 - **Farbpaletten** – eigene Paletten erstellen, sortieren, Farben aus Bildern/Vorlagen übernehmen und auf jedes Muster oder jede Textur anwenden.
 - **Pattern auf Textur** – generiertes Muster auf die Textur übertragen (Intensität, Größe, Drehung, Versatz, Schattierung erhalten, nur ausgewählte Farbgruppen), lokal begrenzbar per Pinsel, Rechteck oder „Teil wählen“ (Klick wählt ein ganzes UV-Teil).
 - **Live-Vorschau** – Edited, Original, Split View, Vorher/Nachher, Kachelmodus, Raster, Zoom & Pan.
@@ -45,7 +49,7 @@ Alles wird lokal auf deinem PC berechnet – Bilder werden nirgendwohin hochgela
 | Strg+Z / Strg+Y | Rückgängig / Wiederholen |
 | Strg+S | Projekt speichern (Strg+Shift+S = als Datei) |
 | Strg+O / Strg+I | Projektdatei öffnen / Bild importieren |
-| H, I, W, R, B, E, C | Verschieben, Pipette, Teil wählen, Rechteck, Maske malen, radieren, zuschneiden |
+| H, I, W, R, P, B, E, C | Verschieben, Pipette, Teil wählen, Rechteck, Platzieren, Maske malen, radieren, zuschneiden |
 | T / G / F | Kachelmodus / Raster / Einpassen |
 | `\` (halten) | Original anzeigen |
 | [ / ] | Pinselgröße |
