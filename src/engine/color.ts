@@ -100,7 +100,7 @@ export const luma = (hex: string) => {
 export function colorName(hex: string): string {
   const [r, g, b] = hexToRgb(hex);
   const [h, s, l] = rgbToHsl(r, g, b);
-  if (l < 12) return 'Schwarz';
+  if (l < 15 || (l < 20 && s < 30)) return 'Schwarz';
   if (l > 92 && s < 25) return 'Weiß';
   if (s < 12) return l < 35 ? 'Dunkelgrau' : l > 70 ? 'Hellgrau' : 'Grau';
   const dark = l < 30, light = l > 68;

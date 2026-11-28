@@ -31,15 +31,18 @@ export const TEMPLATES: Template[] = [
   T('for1', 'Deep Forest', 'Forest', { style: 'camo', colors: ['#2f3d1f', '#4a5e2a', '#1e2914', '#3d2f1f', '#101209'], seed: 11, shapeSize: 'mixed', detail: 0.7 }),
   T('for2', 'Forest Flecktarn', 'Forest', { style: 'flecktarn', colors: ['#6a7344', '#4d5a33', '#2f3b22', '#5b4630', '#151610'], seed: 12 }),
   T('for3', 'Jungle Leaves', 'Forest', { style: 'organic', colors: ['#1b2e14', '#2f4d1e', '#4f7a2c', '#7a9a3a', '#3a2a17'], seed: 13, randomness: 0.9 }),
+  T('for5', 'Spot Forest', 'Forest', { style: 'spots', colors: ['#8c8a74', '#7f8590', '#5f7a3c', '#5a4030', '#3c4a2a'], seed: 15, scale: 1.2, detail: 0.6, randomness: 0.5, softness: 0.02, grain: 0.25 }),
   T('for4', 'Forest Tiger', 'Forest', { style: 'tiger', colors: ['#56653a', '#2e3a20', '#4a3a26', '#111210'], seed: 14, density: 0.6 }),
   // Desert
   T('des1', 'Desert 3-Color', 'Desert', { style: 'camo', colors: ['#d4c29b', '#b39a6e', '#8a6f4d'], seed: 21, scale: 0.8, softness: 0.08 }),
   T('des2', 'Desert Flecktarn', 'Desert', { style: 'flecktarn', colors: ['#d7c8a3', '#b8a37a', '#8e7a55', '#6a5b3f'], seed: 22 }),
   T('des3', 'Desert Digital', 'Desert', { style: 'digital', colors: ['#d6c7a1', '#bba67c', '#9b8460', '#7a6a50'], seed: 23, pixelSize: 8 }),
+  T('des5', 'Desert Spots', 'Desert', { style: 'spots', colors: ['#d2c3a0', '#b7a57f', '#9a8a6a', '#7d6a4e'], seed: 25, scale: 1.2, softness: 0.02, grain: 0.2 }),
   T('des4', 'Dune', 'Desert', { style: 'organic', colors: ['#e5d6b3', '#cdb68b', '#a98d63', '#7f6747'], seed: 24, randomness: 0.4, scale: 0.7 }),
   // Arctic
   T('arc1', 'Snow Camo', 'Arctic', { style: 'camo', colors: ['#f2f4f5', '#c9d1d7', '#8c98a2', '#4d5862'], seed: 31 }),
   T('arc2', 'Arctic Digital', 'Arctic', { style: 'digital', colors: ['#eef1f3', '#cfd6dc', '#9ea9b2', '#5f6a74'], seed: 32, pixelSize: 6 }),
+  T('arc4', 'Snow Spots', 'Arctic', { style: 'spots', colors: ['#eef1f3', '#c6ced5', '#98a3ad', '#6b7680'], seed: 34, scale: 1.3, softness: 0.02 }),
   T('arc3', 'Ice Splinter', 'Arctic', { style: 'abstract', colors: ['#f4f6f8', '#dbe2e7', '#b1bcc5', '#7d8994'], seed: 33, detail: 0.8 }),
   // Urban
   T('urb1', 'Urban Grey', 'Urban', { style: 'camo', colors: ['#7b8087', '#4f545a', '#2c2f33', '#a8acb1'], seed: 41 }),

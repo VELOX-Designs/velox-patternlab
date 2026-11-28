@@ -24,7 +24,7 @@ export const groupChanged = (g: ColorGroup) =>
 function transfers(groups: ColorGroup[], apply?: ApplySettings | null): Transfer[] {
   return groups.map((g) => {
     const M = g.mean, T = groupTarget(g);
-    const pat = !!apply?.enabled && g.enabled && (apply.groups.length === 0 || apply.groups.includes(g.id));
+    const pat = !!apply?.enabled && g.enabled && (apply.groups.length === 0 ? !g.background : apply.groups.includes(g.id));
     let ang = (g.hue * Math.PI) / 180, kc = 1 + (g.saturation > 0 ? g.saturation / 200 : g.saturation / 100);
     if (g.target) {
       const cm = Math.hypot(M[1], M[2]), ct = Math.hypot(T[1], T[2]);

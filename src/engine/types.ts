@@ -17,11 +17,14 @@ export interface ColorGroup {
   saturation: number; // -100..100
   contrast: number; // -100..100
   hue: number; // -180..180
+  background?: boolean;
+  /** same color as the background group, but inside the UV islands (not connected to the image border) */
+  twinOf?: string;
 }
 
 export type PatternStyle =
   | 'camo' | 'woodland' | 'flecktarn' | 'digital' | 'pixel' | 'organic'
-  | 'abstract' | 'geometric' | 'noise' | 'tiger' | 'brush' | 'custom';
+  | 'abstract' | 'geometric' | 'noise' | 'tiger' | 'brush' | 'spots' | 'custom';
 
 export interface PatternParams {
   style: PatternStyle;
@@ -69,6 +72,7 @@ export interface DocState {
   groupCount: number;
   detail: boolean;
   softEdges: number;
+  shade: number; // 0..1 ignore light/shadow when grouping
   pattern: PatternParams;
   apply: ApplySettings;
   mask: MaskState;

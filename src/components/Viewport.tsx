@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Hand, Pipette, Brush, Eraser, Crop, Grid3x3, LayoutGrid, Maximize, ZoomIn, ZoomOut, Columns2, SplitSquareHorizontal, Image as ImageIcon, Sparkles, Eye } from 'lucide-react';
+import { SquareDashed, MousePointerClick, Hand, Pipette, Brush, Eraser, Crop, Grid3x3, LayoutGrid, Maximize, ZoomIn, ZoomOut, Columns2, SplitSquareHorizontal, Image as ImageIcon, Sparkles, Eye } from 'lucide-react';
 import { useStore, ViewMode, Tool } from '../store';
-import { useEditedProxy, usePatternPreview } from '../lib/pipeline';
+import { useEditedProxy, usePatternPreview, getLabels } from '../lib/pipeline';
 import { imgToCanvas } from '../lib/imgio';
 import type { Img } from '../engine/segment';
 import { pickGroup } from '../engine/segment';
+import { toggleIsland, maskRect } from '../lib/actions';
 import { IconBtn, Segmented, cx } from './ui';
 
 const GAP = 24;
@@ -45,14 +46,30 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
   const editC = useMemo(() => toCanvas(edited), [edited]);
   const patC = useMemo(() => toCanvas(pattern), [pattern]);
   const overlay = useRef<HTMLCanvasElement | null>(null);
-  const showMask = source === 'texture' && (tool === 'brush' || tool === 'erase' || (doc.mask.enabled && !!mask));
+  const solo = useStore((s) => s.solo);
+  const li = useStore((s) => s.li);
+  const soloC = useMemo(() => {
+    if (!solo || !li || !proxy) return null;
+    const gi = doc.groups.findIndex((g) => g.id === solo);
+    if (gi < 0) return null;
+    const lb = getLabels(li, doc.groups, doc.softEdges);
+    const c = document.createElement('canvas'); c.width = proxy.w; c.height = proxy.h;
+    const g = c.getContext('2d')!; const id = g.createImageData(proxy.w, proxy.h);
+    for (let i = 0; i < lb.l1.length; i++) {
+      const wIn = lb.l1[i] === gi ? lb.w[i] / 255 : lb.l2[i] === gi ? 1 - lb.w[i] / 255 : 0;
+      id.data[i * 4 + 3] = Math.round((1 - wIn) * 215);
+    }
+    g.putImageData(id, 0, 0);
+    return c;
+  }, [solo, li, proxy, doc.groups, doc.softEdges]);
+  const showMask = source === 'texture' && (tool === 'brush' || tool === 'erase' || tool === 'island' || tool === 'rect');
   useEffect(() => { overlay.current = mask && proxy ? maskOverlay(mask, proxy.w, proxy.h, accent) : null; draw(); }, [mask, proxy, accent]); // eslint-disable-line
 
   const T = useRef({ z: 1, x: 0, y: 0 });
   const [zoomPct, setZoomPct] = useState(100);
   const space = useRef(false);
   const cursor = useRef<{ x: number; y: number } | null>(null);
-  const drag = useRef<null | { kind: 'pan' | 'paint' | 'crop' | 'split'; sx: number; sy: number; ox: number; oy: number; mask?: Uint8Array; erase?: boolean; ix?: number; iy?: number }>(null);
+  const drag = useRef<null | { kind: 'pan' | 'paint' | 'crop' | 'split' | 'rect'; sx: number; sy: number; ox: number; oy: number; mask?: Uint8Array; erase?: boolean; ix?: number; iy?: number }>(null);
 
   const base = mode === 'pattern' ? patC : origC;
   const bw = base?.width ?? 0, bh = base?.height ?? 0;
@@ -112,6 +129,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
     }
     if (!view.tile && mode !== 'pattern' && mode !== 'beforeafter') {
       if (showMask && overlay.current) g.drawImage(overlay.current, 0, 0);
+      if (soloC && mode !== 'original') g.drawImage(soloC, 0, 0);
       if (mode === 'split') {
         const sx = bw * view.split;
         g.fillStyle = '#fff'; g.fillRect(sx - lw, 0, lw * 2, bh);
@@ -119,7 +137,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
         g.fillStyle = '#111'; g.font = `${11 / z}px Segoe UI`; g.textAlign = 'center'; g.fillText('⇆', sx, bh / 2 + 4 / z); g.textAlign = 'left';
       }
       const cr = useStore.getState().cropRect;
-      if (cr && tool === 'crop') {
+      if (cr && (tool === 'crop' || tool === 'rect')) {
         g.fillStyle = '#000a';
         g.fillRect(0, 0, bw, cr.y); g.fillRect(0, cr.y + cr.h, bw, bh - cr.y - cr.h);
         g.fillRect(0, cr.y, cr.x, cr.h); g.fillRect(cr.x + cr.w, cr.y, bw - cr.x - cr.w, cr.h);
@@ -131,7 +149,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
         g.strokeStyle = '#000'; g.beginPath(); g.arc(cu.x, cu.y, brushSize / 2 + lw, 0, Math.PI * 2); g.stroke();
       }
     }
-  }, [base, bw, bh, mode, patC, editC, origC, view, doc.opacity, doc.showOriginal, showMask, accent, tool, brushSize, contentW]);
+  }, [base, bw, bh, mode, patC, editC, origC, view, doc.opacity, doc.showOriginal, showMask, accent, tool, brushSize, contentW, soloC]);
 
   const fit = useCallback(() => {
     const el = wrap.current; if (!el || !contentW) return;
@@ -214,11 +232,17 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
       st.notify('Farbgruppe per Pipette erstellt');
       return;
     }
+    if (tool === 'island') { toggleIsland(p.x, p.y, e.altKey || e.button === 2); return; }
     if (tool === 'brush' || tool === 'erase') {
       const m = st.mask ? new Uint8Array(st.mask) : new Uint8Array(st.proxy.w * st.proxy.h);
       if (!overlay.current) overlay.current = maskOverlay(m, st.proxy.w, st.proxy.h, accent);
       drag.current = { kind: 'paint', sx: p.sx, sy: p.sy, ox: 0, oy: 0, mask: m, erase: tool === 'erase' || e.altKey, ix: p.x, iy: p.y };
       paint(p.x, p.y, drag.current.erase!, m); draw();
+      return;
+    }
+    if (tool === 'rect') {
+      drag.current = { kind: 'rect', sx: p.sx, sy: p.sy, ox: clampX(p.x), oy: clampY(p.y), erase: e.altKey };
+      st.set({ cropRect: { x: clampX(p.x), y: clampY(p.y), w: 0, h: 0 } });
       return;
     }
     if (tool === 'crop') {
@@ -242,13 +266,14 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
       for (let s = step; s <= dist; s += step) paint(d.ix! + ((p.x - d.ix!) * s) / dist, d.iy! + ((p.y - d.iy!) * s) / dist, d.erase!, d.mask!);
       paint(p.x, p.y, d.erase!, d.mask!);
       d.ix = p.x; d.iy = p.y; draw();
-    } else if (d.kind === 'crop') {
+    } else if (d.kind === 'crop' || d.kind === 'rect') {
       const x2 = clampX(p.x), y2 = clampY(p.y);
       useStore.getState().set({ cropRect: { x: Math.min(d.ox, x2), y: Math.min(d.oy, y2), w: Math.abs(x2 - d.ox), h: Math.abs(y2 - d.oy) } });
     }
   };
   const onUp = () => {
     const d = drag.current; drag.current = null;
+    if (d?.kind === 'rect') { const r = useStore.getState().cropRect; if (r) maskRect(r, !!d.erase); return; }
     if (d?.kind === 'paint') {
       const st = useStore.getState();
       st.commit();
@@ -262,7 +287,7 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
   };
 
   const setTool = (t: Tool) => useStore.getState().set({ tool: t, cropRect: t === 'crop' ? useStore.getState().cropRect : null });
-  const cursorCss = tool === 'pipette' && source === 'texture' ? 'crosshair' : tool === 'brush' || tool === 'erase' ? 'none' : tool === 'crop' ? 'crosshair' : 'grab';
+  const cursorCss = (tool === 'pipette' || tool === 'island' || tool === 'rect') && source === 'texture' ? 'crosshair' : tool === 'brush' || tool === 'erase' ? 'none' : tool === 'crop' ? 'crosshair' : 'grab';
 
   return (
     <div ref={wrap} className="absolute inset-0 overflow-hidden" onContextMenu={(e) => e.preventDefault()}>
@@ -273,6 +298,8 @@ export default function Viewport({ source }: { source: 'texture' | 'pattern' }) 
         {source === 'texture' && <>
           <IconBtn title="Verschieben (H / Leertaste)" active={tool === 'pan'} onClick={() => setTool('pan')}><Hand size={16} /></IconBtn>
           <IconBtn title="Pipette – ähnliche Farben auswählen (I)" active={tool === 'pipette'} onClick={() => setTool('pipette')}><Pipette size={16} /></IconBtn>
+          <IconBtn title="Teil wählen – Klick wählt ein ganzes UV-Teil, Alt+Klick entfernt (W)" active={tool === 'island'} onClick={() => setTool('island')}><MousePointerClick size={16} /></IconBtn>
+          <IconBtn title="Rechteck zur Auswahl hinzufügen, Alt = entfernen (R)" active={tool === 'rect'} onClick={() => setTool('rect')}><SquareDashed size={16} /></IconBtn>
           <IconBtn title="Bereich malen – Änderungen lokal begrenzen (B)" active={tool === 'brush'} onClick={() => setTool('brush')}><Brush size={16} /></IconBtn>
           <IconBtn title="Bereich radieren (E)" active={tool === 'erase'} onClick={() => setTool('erase')}><Eraser size={16} /></IconBtn>
           <IconBtn title="Zuschneiden (C)" active={tool === 'crop'} onClick={() => setTool('crop')}><Crop size={16} /></IconBtn>

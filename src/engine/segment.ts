@@ -5,7 +5,27 @@ import type { ColorGroup } from './types';
 
 export interface Img { w: number; h: number; data: Uint8ClampedArray }
 
-export interface LabImage { w: number; h: number; lab: Float32Array; alpha: Uint8Array }
+export interface LabImage { w: number; h: number; lab: Float32Array; alpha: Uint8Array; feat?: Float32Array; featShade?: number }
+
+/**
+ * Clustering feature space. shade 0 = plain CIELAB, 1 = mostly ignore light/shadow:
+ * lightness is down-weighted and chroma normalised by lightness, so a shaded (darker)
+ * area of the same paint lands in the same group.
+ */
+export function ensureFeatures(li: LabImage, shade: number): Float32Array {
+  if (li.feat && li.featShade === shade) return li.feat;
+  const n = li.w * li.h, lab = li.lab;
+  const f = new Float32Array(n * 3);
+  const lw = 1 - 0.75 * shade;
+  for (let i = 0; i < n; i++) {
+    const L = lab[i * 3];
+    const s = 1 + (52 / Math.max(L, 14) - 1) * shade;
+    f[i * 3] = L * lw; f[i * 3 + 1] = lab[i * 3 + 1] * s; f[i * 3 + 2] = lab[i * 3 + 2] * s;
+  }
+  li.feat = f; li.featShade = shade;
+  return f;
+}
+const featOf = (li: LabImage) => li.feat ?? ensureFeatures(li, 0);
 
 export function toLabImage(img: Img): LabImage {
   const n = img.w * img.h;
@@ -48,7 +68,8 @@ function sample(li: LabImage, max: number, filter?: (i: number) => boolean): Flo
   const step = Math.max(1, Math.floor(n / (max * 1.5)));
   for (let i = 0; i < n; i += step) if (li.alpha[i] > 8 && (!filter || filter(i))) idx.push(i);
   const out = new Float32Array(idx.length * 3);
-  idx.forEach((p, j) => { out[j * 3] = li.lab[p * 3]; out[j * 3 + 1] = li.lab[p * 3 + 1]; out[j * 3 + 2] = li.lab[p * 3 + 2]; });
+  const f = featOf(li);
+  idx.forEach((p, j) => { out[j * 3] = f[p * 3]; out[j * 3 + 1] = f[p * 3 + 1]; out[j * 3 + 2] = f[p * 3 + 2]; });
   return out;
 }
 
@@ -109,7 +130,7 @@ export function kmeans(pts: Float32Array, k: number, seed = 7, detail = true, it
 }
 
 export function makeGroup(centroids: Lab[], extra: Partial<ColorGroup> = {}): ColorGroup {
-  const mean = centroids[0];
+  const mean = centroids[0] ?? extra.mean ?? [50, 0, 0];
   const hex = labToHex(mean);
   return {
     id: uid(), name: colorName(hex), kind: 'cluster', centroids, mean, orig: hex, share: 0,
@@ -117,7 +138,8 @@ export function makeGroup(centroids: Lab[], extra: Partial<ColorGroup> = {}): Co
   };
 }
 
-export function detectGroups(li: LabImage, k: number, seed: number, detail: boolean): ColorGroup[] {
+export function detectGroups(li: LabImage, k: number, seed: number, detail: boolean, shade = 0): ColorGroup[] {
+  ensureFeatures(li, shade);
   const pts = sample(li, 60000);
   const cents = kmeans(pts, k, seed, detail);
   const groups = cents.map((c) => makeGroup([c]));
@@ -135,10 +157,12 @@ export function labelPixels(li: LabImage, groups: ColorGroup[], soft = 6): Label
   const picks: { g: number; lab: Lab; tol2: number }[] = [];
   groups.forEach((g, gi) => {
     if (g.kind === 'pick' && g.pickLab) picks.push({ g: gi, lab: g.pickLab, tol2: (g.tol ?? 15) ** 2 });
+    else if (g.twinOf) return;
     else g.centroids.forEach((c) => { cents.push(c[0], c[1], c[2]); owner.push(gi); });
   });
   const K = owner.length;
   const lab = li.lab;
+  const feat = featOf(li);
   let pL = NaN, pA = NaN, pB = NaN, c1 = NONE, c2 = NONE, cw = 255;
   for (let i = 0; i < n; i++) {
     if (li.alpha[i] <= 8) { l1[i] = NONE; l2[i] = NONE; w[i] = 255; continue; }
@@ -156,7 +180,7 @@ export function labelPixels(li: LabImage, groups: ColorGroup[], soft = 6): Label
     } else {
       let b1 = 0, b2 = -1, d1 = Infinity, dd2 = Infinity;
       for (let c = 0; c < K; c++) {
-        const dd = d2(lab, o, cents, c * 3);
+        const dd = d2(feat, o, cents, c * 3);
         if (dd < d1) { if (owner[c] !== owner[b1]) { dd2 = d1; b2 = b1; } d1 = dd; b1 = c; }
         else if (dd < dd2 && owner[c] !== owner[b1]) { dd2 = dd; b2 = c; }
       }
@@ -172,7 +196,46 @@ export function labelPixels(li: LabImage, groups: ColorGroup[], soft = 6): Label
     pL = lab[o]; pA = lab[o + 1]; pB = lab[o + 2];
     l1[i] = c1; l2[i] = c2; w[i] = cw;
   }
+  splitBackground(li, groups, l1, l2);
   return { l1, l2, w };
+}
+
+/**
+ * Background = large connected areas of the background color (or ones touching the image border).
+ * Small areas of the same color inside the UV islands (camo spots) go to the twin group.
+ */
+function splitBackground(li: LabImage, groups: ColorGroup[], l1: Uint16Array, l2: Uint16Array) {
+  const gb = groups.findIndex((g) => g.background);
+  if (gb < 0) return;
+  const gt = groups.findIndex((g) => g.twinOf === groups[gb].id);
+  if (gt < 0) return;
+  const W = li.w, H = li.h, n = W * H;
+  const minArea = Math.max(64, n * 0.004);
+  const state = new Uint8Array(n); // 0 = unvisited, 1 = background, 2 = inner
+  const stack = new Int32Array(n);
+  for (let s0 = 0; s0 < n; s0++) {
+    if (state[s0] || l1[s0] !== gb) continue;
+    let sp = 0, len = 0, border = false;
+    stack[sp++] = s0; state[s0] = 3;
+    // stack doubles as list of component pixels: grow region with a separate read index
+    let rd = 0;
+    len = 1;
+    const comp: number[] = [];
+    while (rd < sp) {
+      const i = stack[rd++];
+      comp.push(i);
+      const x = i % W;
+      if (x === 0 || x === W - 1 || i < W || i >= n - W) border = true;
+      const nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < n - W ? i + W : -1];
+      for (const j of nb) if (j >= 0 && !state[j] && l1[j] === gb) { state[j] = 3; stack[sp++] = j; len++; }
+    }
+    const v = border || len >= minArea ? 1 : 2;
+    for (const i of comp) state[i] = v;
+  }
+  for (let i = 0; i < n; i++) {
+    if (l1[i] === gb && state[i] === 2) l1[i] = gt;
+    if (l2[i] === gb && state[i] !== 1) l2[i] = gt;
+  }
 }
 
 /** Recompute mean color / share of each group from the actual pixels. */
@@ -186,14 +249,29 @@ export function finalize(li: LabImage, groups: ColorGroup[]): ColorGroup[] {
     total++;
     acc[g * 4] += li.lab[i * 3]; acc[g * 4 + 1] += li.lab[i * 3 + 1]; acc[g * 4 + 2] += li.lab[i * 3 + 2]; acc[g * 4 + 3]++;
   }
+  // border statistics: the group covering most of the image frame is usually the empty UV background
+  const border = new Float64Array(groups.length);
+  let bt = 0;
+  const W = li.w, H = li.h;
+  const bpx = (x: number, y: number) => { const g = lb.l1[y * W + x]; bt++; if (g !== NONE) border[g]++; };
+  for (let x = 0; x < W; x += 2) { bpx(x, 0); bpx(x, H - 1); }
+  for (let y = 0; y < H; y += 2) { bpx(0, y); bpx(W - 1, y); }
   const out = groups.map((g, gi) => {
     const c = acc[gi * 4 + 3];
     if (!c) return { ...g, share: 0 };
     const mean: Lab = [acc[gi * 4] / c, acc[gi * 4 + 1] / c, acc[gi * 4 + 2] / c];
     const hex = labToHex(mean);
-    return { ...g, mean, orig: hex, share: c / Math.max(1, total), name: g.renamed ? g.name : colorName(hex) };
+    const share = c / Math.max(1, total);
+    const background = g.kind === 'cluster' && !g.twinOf && border[gi] / Math.max(1, bt) > 0.55 && share > 0.08;
+    return { ...g, mean, orig: hex, share, background, name: g.renamed ? g.name : background ? 'Hintergrund' : colorName(hex) };
   });
-  const sorted = out.filter((g) => g.share > 0 || g.kind === 'pick').sort((a, b) => (a.kind === 'pick' ? -1 : 0) - (b.kind === 'pick' ? -1 : 0) || b.share - a.share);
+  const bgG = out.find((g) => g.background);
+  if (bgG && !out.some((g) => g.twinOf === bgG.id) && !groups.some((g) => g.twinOf)) {
+    return finalize(li, [...out, makeGroup([], { twinOf: bgG.id, mean: bgG.mean })]);
+  }
+  // a twin whose background vanished becomes useless
+  const alive = new Set(out.filter((g) => g.background).map((g) => g.id));
+  const sorted = out.filter((g) => (g.share > 0 || g.kind === 'pick') && (!g.twinOf || alive.has(g.twinOf))).sort((a, b) => (a.kind === 'pick' ? -1 : 0) - (b.kind === 'pick' ? -1 : 0) || b.share - a.share);
   dedupeNames(sorted);
   return sorted;
 }
@@ -204,6 +282,7 @@ function dedupeNames(groups: ColorGroup[]) {
     if (g.renamed) continue;
     const base = g.name.replace(/ \d+$/, '');
     const n = (seen.get(base) ?? 0) + 1;
+    if (g.background) { seen.set(base, n); continue; }
     seen.set(base, n);
     g.name = n > 1 ? `${base} ${n}` : base;
   }
@@ -223,7 +302,7 @@ export function splitGroup(li: LabImage, groups: ColorGroup[], id: string, parts
   const lb = labelPixels(li, groups, 0);
   const pts = sample(li, 30000, (i) => lb.l1[i] === gi);
   if (pts.length < 6) return groups;
-  const cents = kmeans(pts, parts, 11, false);
+  const cents = kmeans(pts, parts, 11, false, 18);
   if (cents.length < 2) return groups;
   const repl = cents.map((c) => makeGroup([c]));
   return finalize(li, [...groups.slice(0, gi), ...repl, ...groups.slice(gi + 1)]);

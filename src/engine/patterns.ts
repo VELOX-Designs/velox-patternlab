@@ -154,6 +154,35 @@ function layered(c: Ctx, cv: Canvas, opts: { aniso?: number; cell?: number; cove
   }
 }
 
+/** spot camo: small rounded blobs that clump in larger zones (fine field + coarse cluster field) */
+function spots(c: Ctx, cv: Canvas) {
+  const { cols, P } = c;
+  const W = cv.w, H = cv.h, n = cols.length;
+  cv.fill(cols[0]);
+  for (let li = 1; li < n; li++) {
+    const pf = Math.max(2, Math.round(c.per * 4.5 * shapeMul(P, li)));
+    const pc = Math.max(1, Math.round(c.per * 0.9));
+    const s = P.seed * 31 + li * 977;
+    const wa = c.warp * 0.6;
+    const mix = 0.35 + (1 - P.detail) * 0.25; // share of the coarse cluster field
+    const field: Field = (u, v) => {
+      let x = u * pf, y = v * pf;
+      if (wa > 0) {
+        const wp = Math.max(1, pf >> 1);
+        x += (fbm(u * wp, v * wp, wp, 2, s + 7) - 0.5) * wa * 2.6;
+        y += (fbm(u * wp, v * wp, wp, 2, s + 11) - 0.5) * wa * 2.6;
+      }
+      const fine = fbm(x, y, pf, 2 + Math.round(P.detail * 2), s, 0.42);
+      const coarse = fbm(u * pc, v * pc, pc, 2, s + 50);
+      return fine * (1 - mix) + coarse * mix;
+    };
+    const cov = clamp((0.42 - (li - 1) * (0.16 / Math.max(1, n - 2))) * (0.4 + P.density * 1.1), 0.03, 0.9);
+    const q = quantile(field, cov, c.R);
+    const e = edge(c, W);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) cv.blend(y * W + x, cols[li], smooth(q - e, q + e, field(x / W, y / H)));
+  }
+}
+
 function flecktarn(c: Ctx, cv: Canvas) {
   const { cols, P, R } = c;
   const W = cv.w, H = cv.h, n = cols.length;
@@ -368,6 +397,7 @@ export const STYLES: { id: PatternStyle; name: string }[] = [
   { id: 'camo', name: 'Camouflage' },
   { id: 'woodland', name: 'Woodland' },
   { id: 'flecktarn', name: 'Flecktarn-inspiriert' },
+  { id: 'spots', name: 'Punkt-/Fleckentarn' },
   { id: 'digital', name: 'Digital' },
   { id: 'pixel', name: 'Pixel' },
   { id: 'organic', name: 'Organische Flecken' },
@@ -394,6 +424,7 @@ export function generate(P: PatternParams, res = P.size): Img {
     case 'camo': case 'custom': layered(c, cv); break;
     case 'brush': layered(c, cv, { aniso: 0.3 }); break;
     case 'flecktarn': flecktarn(c, cv); break;
+    case 'spots': spots(c, cv); break;
     case 'digital': layered(c, cv, { cell: Math.max(1, P.pixelSize * scaleToRes) }); break;
     case 'pixel': pixel(c, cv); break;
     case 'organic': organic(c, cv); break;

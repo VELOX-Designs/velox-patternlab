@@ -199,7 +199,7 @@ export default function App() {
         return;
       }
       if (inInput) return;
-      const tools: Record<string, typeof st.tool> = { h: 'pan', v: 'pan', i: 'pipette', b: 'brush', e: 'erase', c: 'crop' };
+      const tools: Record<string, typeof st.tool> = { h: 'pan', v: 'pan', i: 'pipette', b: 'brush', e: 'erase', c: 'crop', w: 'island', r: 'rect' };
       if (tools[k] && st.page === 'texture') st.set({ tool: tools[k], cropRect: null });
       else if (k === 't') st.setView({ tile: !st.view.tile });
       else if (k === 'g') st.setView({ grid: !st.view.grid });

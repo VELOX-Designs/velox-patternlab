@@ -7,8 +7,7 @@ import { Btn, cx, TextInput, Section } from '../components/ui';
 import GeneratorPanel from '../panels/GeneratorPanel';
 import type { Template } from '../engine/types';
 import { uid } from '../engine/color';
-import { paletteFromImageFile, saveAsTemplate } from '../lib/actions';
-import { defaultParams } from '../engine/patterns';
+import { saveAsTemplate, templateFromReferenceFile } from '../lib/actions';
 
 export function useAllTemplates() {
   const user = useStore((s) => s.userTemplates);
@@ -94,9 +93,9 @@ export function TemplatePanel() {
           </>
         ) : <p className="text-ink-400 text-[12.5px]">Wähle links eine Vorlage. Farben und Stil kannst du hier direkt anpassen und als eigene Vorlage speichern.</p>}
         <Btn className="w-full" title="Erstellt eine Vorlage mit den Farben eines Camo-Referenzbildes" onClick={async () => {
-          const cols = await paletteFromImageFile(4);
-          if (!cols) return;
-          const n: Template = { id: 'u-' + uid(), name: 'Aus Referenzbild', category: 'Custom', params: defaultParams({ style: 'woodland', colors: cols.reverse(), seed: Math.floor(Math.random() * 99999) }) };
+          const params = await templateFromReferenceFile();
+          if (!params) return;
+          const n: Template = { id: 'u-' + uid(), name: 'Aus Referenzbild', category: 'Custom', params };
           st.saveUserTemplates([...st.userTemplates, n]);
           st.set({ selectedTemplate: n.id }); st.setPattern(n.params);
           st.notify('Vorlage aus Referenzbild erstellt');

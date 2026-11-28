@@ -11,6 +11,7 @@ export interface ProjectRec {
   id: string; name: string; updated: number; thumb: string;
   doc: DocState; original: Blob | null; pristine: Blob | null;
   mask: Uint8Array | null; maskW: number; maskH: number;
+  source?: { name: string; format: string } | null;
 }
 
 async function snapshot(): Promise<Omit<ProjectRec, 'id' | 'updated'>> {
@@ -20,7 +21,7 @@ async function snapshot(): Promise<Omit<ProjectRec, 'id' | 'updated'>> {
     name: s.doc.name, thumb: thumbDataUrl(thumbSrc), doc: s.doc,
     original: s.original ? await imgToBlob(s.original, 'png') : null,
     pristine: s.pristine && s.pristine !== s.original ? await imgToBlob(s.pristine, 'png') : null,
-    mask: s.mask, maskW: s.proxy?.w ?? 0, maskH: s.proxy?.h ?? 0,
+    mask: s.mask, maskW: s.proxy?.w ?? 0, maskH: s.proxy?.h ?? 0, source: s.source,
   };
 }
 
@@ -37,7 +38,7 @@ async function restore(rec: Omit<ProjectRec, 'id' | 'updated'>, id: string | nul
     st.newProject();
     useStore.setState({ doc });
   }
-  useStore.setState({ projectId: id, past: [], future: [] });
+  useStore.setState({ projectId: id, past: [], future: [], source: rec.source ?? null });
 }
 
 // ---------------------------------------------------------------- autosave
@@ -109,6 +110,7 @@ export async function projectToFile(): Promise<Blob> {
     format: 'velox-patternlab', version: 1, name: snap.name, doc: snap.doc,
     original: snap.original ? await blobToDataUrl(snap.original) : null,
     pristine: snap.pristine ? await blobToDataUrl(snap.pristine) : null,
+    source: snap.source ?? null,
     mask: snap.mask ? { w: snap.maskW, h: snap.maskH, data: toB64(rle(snap.mask)) } : null,
     templates: useStore.getState().userTemplates, palettes: useStore.getState().userPalettes,
   };
@@ -130,7 +132,7 @@ export async function projectFromFile(f: Blob) {
     name: j.name, thumb: '', doc: j.doc,
     original: j.original ? await dataUrlToBlob(j.original) : null,
     pristine: j.pristine ? await dataUrlToBlob(j.pristine) : null,
-    mask, maskW: j.mask?.w ?? 0, maskH: j.mask?.h ?? 0,
+    mask, maskW: j.mask?.w ?? 0, maskH: j.mask?.h ?? 0, source: j.source ?? null,
   }, null);
 }
 

@@ -1,4 +1,14 @@
 import type { Img } from '../engine/segment';
+import { isDds, readDds } from './dds';
+
+/** Load PNG/JPG/WEBP/BMP or DDS. format = 'PNG' | 'DDS DXT5' | ... */
+export async function loadAnyImage(file: Blob): Promise<{ img: Img; format: string }> {
+  const buf = await file.arrayBuffer();
+  if (isDds(buf)) { const r = readDds(buf); return { img: r.img, format: 'DDS ' + r.info.format }; }
+  const img = await fileToImg(new Blob([buf]));
+  const t = (file as File).name?.split('.').pop()?.toUpperCase() ?? 'BILD';
+  return { img, format: t === 'JPEG' ? 'JPG' : t };
+}
 
 export async function fileToImg(file: Blob): Promise<Img> {
   const bmp = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as ImageBitmapOptions);

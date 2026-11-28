@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RotateCcw, RotateCw, FlipHorizontal, FlipVertical, Undo2, Merge, Split, Trash2, Pencil, Eye, EyeOff, ChevronRight, Wand2, ScanSearch, Layers, Palette as PalIcon, Brush, ImageUp, Check, X } from 'lucide-react';
+import { Focus, RotateCcw, RotateCw, FlipHorizontal, FlipVertical, Undo2, Merge, Split, Trash2, Pencil, Eye, EyeOff, ChevronRight, Wand2, ScanSearch, Layers, Palette as PalIcon, Brush, ImageUp, Check, X } from 'lucide-react';
 import { useStore } from '../store';
 import { Btn, IconBtn, Section, Slider, Toggle, ColorEditor, Swatch, Segmented, Select, cx, TextInput } from '../components/ui';
 import { mergeGroups, splitGroup, finalize } from '../engine/segment';
@@ -9,6 +9,8 @@ import { PALETTES } from '../engine/library';
 import { applyPaletteToGroups, maskFromSelected, applyCrop, rotateTexture, flipTexture, restorePristine, importTexture } from '../lib/actions';
 import type { ColorGroup } from '../engine/types';
 import { PatternThumb } from '../components/PatternThumb';
+
+let shadeT: number | undefined;
 
 function GroupRow({ g, open, onToggle }: { g: ColorGroup; open: boolean; onToggle: () => void }) {
   const st = useStore();
@@ -34,21 +36,22 @@ function GroupRow({ g, open, onToggle }: { g: ColorGroup; open: boolean; onToggl
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               className="w-full bg-ink-800 border border-accent rounded px-1 text-[12.5px] outline-none" />
           ) : (
-            <div className="text-[12.5px] font-medium truncate flex items-center gap-1">
+            <div className="text-[12.5px] font-medium truncate flex items-center gap-1" onDoubleClick={(e) => { e.stopPropagation(); setName(g.name); setRenaming(true); }} title="Doppelklick = umbenennen">
               {g.kind === 'pick' && <span className="text-[10px] px-1 rounded bg-accent/20 text-accent">PIPETTE</span>}
+              {g.background && <span className="text-[10px] px-1 rounded bg-ink-600 text-ink-200" title="Hintergrund der UV-Map – wird bei „Pattern auf alle Gruppen“ ausgelassen">BG</span>}
               {g.name}{changed ? <span className="w-1.5 h-1.5 rounded-full bg-accent inline-block" /> : null}
             </div>
           )}
           <div className="text-[11px] text-ink-400 font-mono">{g.orig.toUpperCase()} · {(g.share * 100).toFixed(1)}%</div>
         </div>
-        <IconBtn title="Umbenennen" onClick={() => { setName(g.name); setRenaming(true); }} className="w-7 h-7"><Pencil size={13} /></IconBtn>
+        <IconBtn title="Solo – nur diese Gruppe im Bild hervorheben" active={st.solo === g.id} onClick={() => st.set({ solo: st.solo === g.id ? null : g.id })} className="w-7 h-7"><Focus size={13} /></IconBtn>
         <IconBtn title={g.enabled ? 'Gruppe deaktivieren' : 'Gruppe aktivieren'} onClick={() => up({ enabled: !g.enabled })} className="w-7 h-7">{g.enabled ? <Eye size={14} /> : <EyeOff size={14} />}</IconBtn>
         <ChevronRight size={14} className={cx('text-ink-400 transition-transform cursor-pointer', open && 'rotate-90')} onClick={onToggle} />
       </div>
       {open && (
         <div className="px-3 pb-3 pt-1 space-y-3 border-t border-ink-750 fadein">
           <div className="text-[11px] text-ink-400 flex items-center justify-between">
-            <span>Neue Farbe</span>
+            <span>Neue Farbe <button className="ml-2 text-ink-300 hover:text-accent inline-flex items-center gap-1" onClick={() => { setName(g.name); setRenaming(true); }}><Pencil size={11} />umbenennen</button></span>
             {g.target && <button className="text-accent hover:underline" onClick={() => up({ target: null })}>Originalfarbe</button>}
           </div>
           <ColorEditor value={g.target ?? g.orig} onChange={(hex) => up({ target: hex })} />
@@ -100,6 +103,7 @@ export default function ColorPanel() {
           <Btn disabled={st.selected.length < 2} title="Ausgewählte Gruppen zusammenführen" onClick={() => { st.setGroups(mergeGroups(st.li!, doc.groups, st.selected)); st.set({ selected: [] }); }}><Merge size={14} />Merge</Btn>
         </div>
         <Toggle label="Kleine Farbdetails erhalten" value={doc.detail} onChange={(v) => st.update({ detail: v }, false)} hint="Fügt Gruppen für kleine, deutlich andere Farben hinzu (Nähte, Logos, Highlights)" />
+        <Slider label="Licht & Schatten ignorieren" value={doc.shade} min={0} max={1} step={0.05} def={0.6} onChange={(v) => { st.update({ shade: v }, false); clearTimeout(shadeT); shadeT = window.setTimeout(() => st.analyze(), 350); }} fmt={(v) => Math.round(v * 100) + '%'} />
         <Slider label="Kantenweichheit der Gruppen" value={doc.softEdges} min={0} max={20} onChange={(v) => st.update({ softEdges: v })} />
         <div className="space-y-1.5 max-h-[52vh] overflow-y-auto pr-1 -mr-1">
           {doc.groups.map((g) => <GroupRow key={g.id} g={g} open={open === g.id} onToggle={() => setOpen(open === g.id ? null : g.id)} />)}
@@ -151,6 +155,12 @@ export default function ColorPanel() {
       </Section>
 
       <Section title="Bereich begrenzen" icon={<Brush size={13} />} defaultOpen={false}>
+        <p className="text-[11.5px] text-ink-500">Tipp: Werkzeug „Teil wählen“ (W) – Klick auf ein UV-Teil wählt es komplett aus, Alt+Klick entfernt es.</p>
+        <div className="flex gap-2">
+          <Btn active={st.tool === 'island'} onClick={() => st.set({ tool: 'island' })}>Teil wählen (W)</Btn>
+          <Btn active={st.tool === 'rect'} onClick={() => st.set({ tool: 'rect' })}>Rechteck (R)</Btn>
+        </div>
+        <Slider label="Trennschärfe „Teil wählen“" value={st.islandR} min={1} max={16} onChange={(v) => st.set({ islandR: v })} fmt={(v) => v + 'px'} />
         <Toggle label="Änderungen nur im Maskenbereich" value={doc.mask.enabled} onChange={(v) => st.update({ mask: { ...doc.mask, enabled: v } })} />
         <Toggle label="Maske umkehren" value={doc.mask.invert} onChange={(v) => st.update({ mask: { ...doc.mask, invert: v } })} />
         <div className="flex gap-2">

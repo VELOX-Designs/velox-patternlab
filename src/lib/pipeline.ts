@@ -1,18 +1,18 @@
 // Derived images: labels, pattern tile, edited texture (preview + full resolution export).
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
-import { labelPixels, Labels, LabImage, toLabImage, Img } from '../engine/segment';
+import { labelPixels, Labels, LabImage, toLabImage, Img, ensureFeatures } from '../engine/segment';
 import { render, PatternSource } from '../engine/recolor';
 import { generate } from '../engine/patterns';
 import type { ColorGroup, DocState, PatternParams } from '../engine/types';
 import { resizeImg } from './imgio';
 
-const structKey = (groups: ColorGroup[], soft: number) =>
-  soft + '|' + groups.map((g) => g.id + ':' + (g.kind === 'pick' ? `p${g.pickLab?.join(',')}t${g.tol}` : g.centroids.map((c) => c.map((v) => v.toFixed(2)).join(',')).join(';'))).join('/');
+const structKey = (groups: ColorGroup[], soft: number, li?: LabImage) =>
+  soft + '|' + (li?.featShade ?? 0) + '|' + groups.map((g) => g.id + (g.background ? 'B' : '') + (g.twinOf ? 'T' : '') + ':' + (g.kind === 'pick' ? `p${g.pickLab?.join(',')}t${g.tol}` : g.centroids.map((c) => c.map((v) => v.toFixed(2)).join(',')).join(';'))).join('/');
 
 let labelCache: { li: LabImage | null; key: string; labels: Labels | null } = { li: null, key: '', labels: null };
 export function getLabels(li: LabImage, groups: ColorGroup[], soft: number): Labels {
-  const key = structKey(groups, soft);
+  const key = structKey(groups, soft, li);
   if (labelCache.li === li && labelCache.key === key && labelCache.labels) return labelCache.labels;
   const labels = labelPixels(li, groups, soft);
   labelCache = { li, key, labels };
@@ -84,6 +84,7 @@ export async function renderFull(scale: number, customW?: number, customH?: numb
   if (w !== base.w || h !== base.h) base = resizeImg(base, w, h);
   await new Promise((r) => setTimeout(r, 30));
   const li = toLabImage(base);
+  ensureFeatures(li, s.doc.shade ?? 0);
   const pr = s.proxy!;
   // pattern resolution follows output so tiles stay crisp
   const patRes = Math.min(4096, Math.max(256, Math.round(s.doc.pattern.size * (w / s.original.w))));

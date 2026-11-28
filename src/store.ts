@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 import type { ColorGroup, DocState, Palette, Template, PatternParams } from './engine/types';
 import { defaultParams } from './engine/patterns';
-import { detectGroups, finalize, LabImage, toLabImage, Img } from './engine/segment';
+import { detectGroups, finalize, LabImage, toLabImage, Img, ensureFeatures } from './engine/segment';
 import { fitSize, resizeImg } from './lib/imgio';
 import { uid } from './engine/color';
 
 export type Page = 'dashboard' | 'texture' | 'generator' | 'templates' | 'palettes' | 'projects' | 'export';
 export type ViewMode = 'edited' | 'original' | 'split' | 'beforeafter' | 'pattern';
-export type Tool = 'pan' | 'pipette' | 'brush' | 'erase' | 'crop';
+export type Tool = 'pan' | 'pipette' | 'brush' | 'erase' | 'crop' | 'island' | 'rect';
 
 export const PROXY_MAX = 1600;
 
@@ -16,7 +16,7 @@ interface Snapshot { doc: DocState; original: Img | null; mask: Uint8Array | nul
 export function defaultDoc(): DocState {
   return {
     name: 'Unbenanntes Projekt',
-    groups: [], groupCount: 8, detail: true, softEdges: 6,
+    groups: [], groupCount: 8, detail: true, softEdges: 6, shade: 0.6,
     pattern: defaultParams(),
     apply: { enabled: false, intensity: 1, scale: 1, offsetX: 0, offsetY: 0, rotation: 0, shading: 1, groups: [] },
     mask: { enabled: false, invert: false },
@@ -45,6 +45,9 @@ export interface S {
   cropRect: { x: number; y: number; w: number; h: number } | null;
   dirty: number;
   selectedTemplate: string | null;
+  source: { name: string; format: string } | null;
+  solo: string | null;
+  islandR: number;
   selectedPalette: string | null;
 
   setPage: (p: Page) => void;
@@ -66,10 +69,12 @@ export interface S {
   newProject: () => void;
 }
 
-function buildProxy(img: Img) {
+function buildProxy(img: Img, shade?: number) {
   const [w, h] = fitSize(img.w, img.h, PROXY_MAX);
   const proxy = resizeImg(img, w, h);
-  return { proxy, li: toLabImage(proxy) };
+  const li = toLabImage(proxy);
+  ensureFeatures(li, shade ?? useStore.getState().doc.shade ?? 0.6);
+  return { proxy, li };
 }
 
 let toastTimer: number | undefined;
@@ -83,7 +88,7 @@ export const useStore = create<S>((set, get) => ({
   tool: 'pan', tolerance: 15, brushSize: 40,
   selected: [],
   userTemplates: LS('templates', []), userPalettes: LS('palettes', []), accent: LS('accent', '#3ddc84'),
-  projectId: null, busy: null, toast: null, cropRect: null, dirty: 0, selectedTemplate: null, selectedPalette: null,
+  projectId: null, busy: null, toast: null, cropRect: null, dirty: 0, selectedTemplate: null, selectedPalette: null, source: null, solo: null, islandR: 3,
 
   setPage: (page) => set({ page }),
   commit: () => {
@@ -106,7 +111,8 @@ export const useStore = create<S>((set, get) => ({
   loadImage: (img, name, keepDoc) => {
     const { proxy, li } = buildProxy(img);
     const base = keepDoc ?? { ...get().doc, name: name ?? get().doc.name };
-    const doc = { ...base, groups: keepDoc ? finalize(li, keepDoc.groups) : detectGroups(li, base.groupCount, 7, base.detail) };
+    if (keepDoc) ensureFeatures(li, keepDoc.shade ?? 0);
+    const doc = { ...base, groups: keepDoc ? finalize(li, keepDoc.groups) : detectGroups(li, base.groupCount, 7, base.detail, base.shade ?? 0.6) };
     set({ original: img, pristine: img, proxy, li, doc, mask: null, past: [], future: [], selected: [], view: { ...get().view, mode: 'edited', fit: get().view.fit + 1 }, dirty: get().dirty + 1 });
   },
   setOriginal: (img, resetMask = true) => {
@@ -119,7 +125,7 @@ export const useStore = create<S>((set, get) => ({
     if (!s.li) return;
     s.commit();
     const groupCount = k ?? s.doc.groupCount;
-    set({ doc: { ...s.doc, groupCount, groups: detectGroups(s.li, groupCount, 7, s.doc.detail) }, selected: [], dirty: s.dirty + 1 });
+    set({ doc: { ...s.doc, groupCount, groups: detectGroups(s.li, groupCount, 7, s.doc.detail, s.doc.shade) }, selected: [], dirty: s.dirty + 1 });
   },
   undo: () => {
     const s = get();

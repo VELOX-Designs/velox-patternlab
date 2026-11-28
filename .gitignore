@@ -4,3 +4,4 @@ release/
 branding/
 *.log
 .claude/
+.testdata/
