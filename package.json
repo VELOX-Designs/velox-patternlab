@@ -1,0 +1,104 @@
+{
+  "name": "velox-patternlab",
+  "productName": "VELOX PatternLab",
+  "version": "1.0.0",
+  "description": "VELOX PatternLab - Texture & Color Studio: camouflage and fabric pattern generator, smart color-group recoloring for textures/UV maps",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "start": "vite build && electron .",
+    "dist": "vite build && electron-builder --win nsis"
+  },
+  "license": "MIT",
+  "author": "VELOX",
+  "homepage": "https://github.com/VELOX-Designs/velox-patternlab",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VELOX-Designs/velox-patternlab.git"
+  },
+  "build": {
+    "appId": "com.velox.patternlab",
+    "productName": "VELOX PatternLab",
+    "copyright": "Copyright © 2026 VELOX",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "dist/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "VELOX-PatternLab-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VELOX PatternLab",
+      "uninstallDisplayName": "VELOX PatternLab",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "language": "1031",
+      "license": "LICENSE",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/installerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "menuCategory": false
+    },
+    "fileAssociations": [
+      {
+        "ext": "vxpat",
+        "name": "VELOX PatternLab Projekt",
+        "icon": "build/icon.ico"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VELOX-Designs",
+        "repo": "velox-patternlab",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "lucide-react": "^1.83.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "allowScripts": {
+    "electron@45.5.0": true
+  }
+}

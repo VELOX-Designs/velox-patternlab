@@ -1,0 +1,62 @@
+<p align="center">
+  <img src="build/icon.png" width="96" alt="VELOX PatternLab" />
+</p>
+
+<h1 align="center">VELOX PatternLab</h1>
+<p align="center"><b>Texture & Color Studio</b> – Camouflage-, Stoff- und Pattern-Generator mit intelligenter Farbtrennung für Texturen und UV-Maps.</p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>⬇ Download für Windows</b></a>
+</p>
+
+![Dashboard](.github/readme/dashboard.png)
+
+## Features
+
+- **Texture Editor** – PNG, JPG oder WEBP importieren (auch große UV-Maps mit vielen Einzelteilen). Die Farben werden automatisch in Farbgruppen getrennt (k-means im CIELAB-Farbraum mit Detail-Erhaltung).
+- **Jede Farbgruppe einzeln bearbeiten** – Color Picker, HEX, RGB, HSL, Helligkeit, Sättigung, Kontrast, Farbton, umbenennen, aktivieren/deaktivieren, zurücksetzen. Alle anderen Farben bleiben unverändert; Struktur, Körnung und Licht bleiben erhalten.
+- **Gruppen zusammenführen / aufteilen**, Anzahl der Gruppen frei wählbar, **Pipette** mit Toleranz (niedrig / mittel / hoch / Slider).
+- **Pattern Generator** – Camouflage, Woodland, Flecktarn-inspiriert, Digital, Pixel, organische Flecken, abstrakt, geometrisch, Tiger/Streifen, Brushstroke, zufällige Texturen. Größe, Detail, Dichte, Formgröße, Zufälligkeit, Kontrast, Kantenweichheit, Symmetrie, Stoff-Körnung, Seed. Alle Muster sind nahtlos kachelbar.
+- **Vorlagen** – über 35 Vorlagen (Woodland, Forest, Desert, Arctic, Urban, Olive, Earth Tones, Digital, Abstract, Custom), duplizieren, eigene speichern, Vorlage aus einem Referenzbild erstellen.
+- **Farbpaletten** – eigene Paletten erstellen, sortieren, Farben aus Bildern/Vorlagen übernehmen und auf jedes Muster oder jede Textur anwenden.
+- **Pattern auf Textur** – generiertes Muster auf die Textur übertragen (Intensität, Größe, Drehung, Versatz, Schattierung erhalten, nur ausgewählte Farbgruppen), lokal begrenzbar per Pinsel-Maske.
+- **Live-Vorschau** – Edited, Original, Split View, Vorher/Nachher, Kachelmodus, Raster, Zoom & Pan.
+- **Export** – PNG, JPG, WEBP in Originalgröße, 2×, 4× oder eigener Auflösung (bis 16384 px), mit Transparenz. Textur und Pattern getrennt.
+- **Projekte** – Autosave, Undo/Redo, Projekte speichern/öffnen/duplizieren/umbenennen/löschen, Projektdateien `.vxpat`.
+- **Automatische Updates** – die App prüft selbst auf neue Versionen und installiert sie mit einem Klick.
+
+Alles wird lokal auf deinem PC berechnet – Bilder werden nirgendwohin hochgeladen.
+
+![Generator](.github/readme/generator.png)
+![Vorlagen](.github/readme/templates.png)
+
+## Installation
+
+1. Lade `VELOX-PatternLab-Setup-x.y.z.exe` aus den [Releases](../../releases/latest).
+2. Starte das Setup und folge dem Installer.
+3. Updates kommen danach automatisch – unten rechts in der Statusleiste erscheint „Update installieren“.
+
+## Tastenkürzel
+
+| Taste | Aktion |
+| --- | --- |
+| Strg+Z / Strg+Y | Rückgängig / Wiederholen |
+| Strg+S | Projekt speichern (Strg+Shift+S = als Datei) |
+| Strg+O / Strg+I | Projektdatei öffnen / Bild importieren |
+| H, I, B, E, C | Verschieben, Pipette, Maske malen, radieren, zuschneiden |
+| T / G / F | Kachelmodus / Raster / Einpassen |
+| `\` (halten) | Original anzeigen |
+| [ / ] | Pinselgröße |
+
+## Entwicklung
+
+```bash
+npm install
+npm run dev      # Web-Vorschau auf http://localhost:5178
+npm start        # Electron
+npm run dist     # Windows-Installer in release/
+```
+
+React + TypeScript + Tailwind CSS + Canvas, Electron, electron-updater.
+
+<p align="center"><sub>made by VELOX</sub></p>

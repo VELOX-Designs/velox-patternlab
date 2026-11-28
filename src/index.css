@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #08090a;
+  --color-ink-900: #0e1012;
+  --color-ink-850: #131518;
+  --color-ink-800: #181b1f;
+  --color-ink-750: #1e2126;
+  --color-ink-700: #262a30;
+  --color-ink-600: #343940;
+  --color-ink-500: #4a5059;
+  --color-ink-400: #6b727c;
+  --color-ink-300: #9aa1aa;
+  --color-ink-200: #c6ccd3;
+  --color-ink-100: #e8ebee;
+  --color-accent: var(--accent);
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+:root { --accent: #3ddc84; color-scheme: dark; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--color-ink-950); color: var(--color-ink-100); font-family: var(--font-sans); font-size: 13px; overflow: hidden; user-select: none; }
+input, textarea { user-select: text; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2a2f35; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #3a4048; }
+::-webkit-scrollbar-track { background: transparent; }
+
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; width: 100%; height: 18px; }
+input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(to right, var(--accent) var(--p, 50%), #2c3137 var(--p, 50%)); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #f2f4f6; border: 2px solid var(--accent); box-shadow: 0 1px 4px #0008; cursor: pointer; }
+
+input[type="color"] { -webkit-appearance: none; border: none; padding: 0; background: none; cursor: pointer; }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: 1px solid #ffffff22; border-radius: 6px; }
+
+.checker { background-color: #1a1c1f; background-image: linear-gradient(45deg, #23262a 25%, transparent 25%), linear-gradient(-45deg, #23262a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #23262a 75%), linear-gradient(-45deg, transparent 75%, #23262a 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+
+.drag-region { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 8px transparent; } }
+.pulse { animation: pulse-ring 1.4s infinite; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fadein { animation: fadein .18s ease-out; }
